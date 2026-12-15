@@ -1,6 +1,6 @@
 # 更新日志
 
-## [v1.3.2](https://github.com/njxzctcs/cx-lite/releases/tag/v1.3.2)
+## [v1.3.2](https://github.com/njxzctcs/chaoxing-ai-assistant/releases/tag/v1.3.2)
 
 - 将连接测试改为带四个选项的单选题，显示预期答案和模型实际返回值。
 - 修复旧测试中题目指令与系统提示冲突、模型可能返回空数组的问题。

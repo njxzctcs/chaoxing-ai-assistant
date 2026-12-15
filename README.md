@@ -1,12 +1,12 @@
 # CX Lite · 学习通精简助手
 
-[![最新版本](https://img.shields.io/github/v/release/njxzctcs/cx-lite?label=Release&color=2563eb)](https://github.com/njxzctcs/cx-lite/releases/latest)
+[![最新版本](https://img.shields.io/github/v/release/njxzctcs/chaoxing-ai-assistant?label=Release&color=2563eb)](https://github.com/njxzctcs/chaoxing-ai-assistant/releases/latest)
 [![脚本类型](https://img.shields.io/badge/Userscript-Tampermonkey-334155)](https://www.tampermonkey.net/)
-[![问题反馈](https://img.shields.io/github/issues/njxzctcs/cx-lite?label=Issues)](https://github.com/njxzctcs/cx-lite/issues)
+[![问题反馈](https://img.shields.io/github/issues/njxzctcs/chaoxing-ai-assistant?label=Issues)](https://github.com/njxzctcs/chaoxing-ai-assistant/issues)
 
 适用于超星学习通网页端的单文件油猴脚本。支持视频静音播放、章节切换和 AI 图文答题，可连接本地模型或兼容 OpenAI 的在线服务。
 
-**[安装最新稳定版](https://github.com/njxzctcs/cx-lite/releases/latest/download/cx-lite.user.js)** · [查看发布记录](https://github.com/njxzctcs/cx-lite/releases) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/njxzctcs/cx-lite/issues/new)
+**[安装最新稳定版](https://github.com/njxzctcs/chaoxing-ai-assistant/releases/latest/download/cx-lite.user.js)** · [查看发布记录](https://github.com/njxzctcs/chaoxing-ai-assistant/releases) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/njxzctcs/chaoxing-ai-assistant/issues/new)
 
 > [!WARNING]
 > v1.3.2 在识别到整页题目均已填入且通过页面状态检查后，会尝试自动提交，无需二次确认。检查只能确认填写状态，不能判断答案正误。请仅在允许使用辅助工具的场景中启用，并先用非计分练习验证。
