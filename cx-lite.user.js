@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         学习通精简助手
 // @namespace    cx-lite-local
-// @version      1.3.2
+// @version      1.5.3
 // @match        https://*.chaoxing.com/*
 // @run-at       document-start
 // @grant        GM_getValue
@@ -14,33 +14,8 @@
 
 (() => {
   'use strict';
-  const course = /\/ananas\/|\/knowledge\/cards|\/mycourse\/|\/video\/index/i.test(location.pathname);
-  const seen = new WeakMap();
-  function playVideo(v) {
-    const src = v.currentSrc || v.src || v.querySelector('source')?.src;
-    if (!src || v.ended || seen.get(v) === src) return;
-    seen.set(v, src);
-    v.muted = true;
-    v.defaultMuted = true;
-    v.playsInline = true;
-    announce("playing"); v.play().catch(err => {
-      console.warn('[学习通] 自动播放失败', err.message);
-      if (err.name === 'NotAllowedError') {
-        document.addEventListener('click', () => {
-          if (v.isConnected && v.paused && !v.ended) v.play().catch(console.warn);
-        }, { once: true });
-      } else if (err.name === 'AbortError') seen.delete(v);
-    });
-  }
-  if (course) {
-    document.addEventListener('loadstart', e => {
-      if (e.target instanceof HTMLVideoElement) e.target.muted = true;
-    }, true);
-    setInterval(() => {
-      const v = [...document.querySelectorAll('video')].find(el => !el.ended && el.getClientRects().length);
-      if (v) playVideo(v);
-    }, 1200);
-  }
+
+  const prefs={full:true,seconds:8,autoPlay:true,mute:true,next:true,delay:5,ai:true,...JSON.parse(GM_getValue('videoPrefs','{}'))};
   const clean = s => String(s).replace(/\s+/g, '').trim();
   function readQuestion(root) {
     const chapter = root.matches('.TiMu');
@@ -91,6 +66,7 @@
     return true;
   }
 
+  let display=()=>{};
   const main = window === top;
   const config = JSON.parse(GM_getValue('ai','{}'));
   if (main && typeof document!=='undefined' && document.createElement) {
@@ -104,9 +80,9 @@
 button,input,select{font:inherit;color:inherit;border:0;border-radius:8px;padding:9px 12px;background:#edf2f8}
 button,select{cursor:pointer}button:hover{filter:brightness(.95)}
 .primary{background:#2062cb;color:white;font-weight:600}
-#open,form{box-shadow:0 8px 34px #18345833}
+#open,#panel{box-shadow:0 8px 34px #18345833}
 #open{border-radius:22px;padding:10px 16px}
-form{width:min(372px,92vw);max-height:80vh;overflow:auto;background:white;border-radius:16px;border:1px solid #dce6f1;padding:18px}
+#panel{width:min(372px,92vw);max-height:80vh;overflow:auto;background:white;border-radius:16px;border:1px solid #dce6f1;padding:18px}
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header{border-bottom:1px solid #edf1f7;padding-bottom:12px;font-size:16px}
 small,p{color:#64748b;font-size:12px}label{display:block;margin-top:13px;font-weight:600}
@@ -114,10 +90,30 @@ input,select{width:100%;background:#f7f9fc;border:1px solid #dce4ee;margin-top:5
 :focus-visible{outline:2px solid #599dff}input[type=checkbox]{width:auto;margin:0 6px 0 0}
 #clear{color:#b43636;background:none;padding-left:0}#msg,#warn{color:#a34315;font-size:13px}
 footer{margin-top:16px}#save{flex:1}#close{padding:3px 10px}
-</style>
+nav{display:flex;gap:6px;margin:14px 0}nav button{flex:1;font-weight:600}
+.switch{display:flex;align-items:center;justify-content:space-between;margin:0;padding:13px 0;border-bottom:1px solid #edf1f7;cursor:pointer}
+.switch input[type=checkbox]{appearance:none;width:40px;height:23px;border:0;border-radius:20px;background:#c0cad7;margin:0;padding:3px;cursor:pointer}
+.switch input:checked{background:#2062cb}.switch input:before{content:"";display:block;width:17px;height:17px;background:white;border-radius:50%}
+.switch input:checked:before{transform:translateX(17px)}#delay{width:85px;margin:0}#videoSave{width:100%}
+header,#open{touch-action:none;cursor:grab;user-select:none}header:active,#open:active{cursor:grabbing}</style>
 <section><button class="primary" id="open" aria-expanded="false">⚙ 学习通助手</button>
-<form hidden autocomplete="off">
-<header><strong>学习通助手 <small>v1.3.2</small></strong><button type="button" id="close" aria-label="收起设置">×</button></header>
+<div id="panel" hidden>
+<header><strong>学习通助手 <small>v1.5.3</small></strong><button type="button" id="close" aria-label="收起设置">×</button></header>
+<nav><button id="videoTab">任务学习</button><button id="aiTab">AI 答题</button></nav>
+<form id="videoForm"><div style="padding:10px;background:#eff6ff;color:#164690;border-radius:9px"><strong id="live" role="status">OCS 学习通模块</strong><br><small id="diag">等待章节任务页</small></div>
+<label>学习模式<select id="mode"><option value="all">全任务 · 按顺序处理</option><option value="video">音视频 · 不处理课件与链接</option></select></label>
+<label class="switch" id="readingRow">有声 PPT 翻页（秒）<input type="number" min="3" max="600" required id="seconds" style="width:90px"></label>
+<label class="switch">自动播放音视频<input type="checkbox" id="autoPlay"></label>
+<label class="switch">音视频静音<input type="checkbox" id="mute"></label>
+<label class="switch">自动切换任务与章节<input type="checkbox" id="next"></label>
+<label class="switch">切换等待时间（秒）<input type="number" id="delay" min="3" max="120" required></label>
+<label class="switch">AI 自动答题与提交<input type="checkbox" id="ai"></label>
+<p>按 OCS 任务清单处理音视频、课件、书籍、链接和章节测验。AI 开启后会尝试自动提交。浏览到末尾不代表平台已记为完成。答题开关独立生效。</p>
+<p>仅保存本页设置并刷新，请先保存作答。</p>
+<button class="primary" id="videoSave">保存任务设置并刷新</button>
+</form>
+<form id="aiForm" autocomplete="off" hidden>
+<small id="aiState"></small>
 <label>AI 服务<select id="preset"><option value="">自定义接口</option><option value="11434/api/chat">Ollama · 原生</option><option value="11434/v1/chat/completions">Ollama · OpenAI 兼容</option><option value="1234/v1/chat/completions">LM Studio</option><option value="8000/v1/chat/completions">vLLM</option></select></label>
 <label>接口地址<input id="url" type="url" required spellcheck="false"></label>
 <label>模型名称<input id="model" required placeholder="填写服务中显示的完整模型名"></label>
@@ -128,10 +124,14 @@ footer{margin-top:16px}#save{flex:1}#close{padding:3px 10px}
 <p>保存会刷新当前页面，请先保存页面上的作答。</p>
 <button id="test" type="button">测试连接</button> <small>发送一条简短测试，不保存</small><div id="msg" role="status"></div>
 <footer><button id="clear" type="button">清除配置</button><button id="save" class="primary">保存并刷新</button></footer>
-</form></section>`;
+</form></div></section>`;
       document.body.append(host);
       const el=id=>ui.getElementById(id);
-      const form=ui.querySelector('form'),url=el('url'),preset=el('preset'),key=el('key');
+      display=(text,diag)=>{
+        if(el('live').textContent!==text)el('live').textContent=text;
+        if(diag && el('diag').textContent!==diag)el('diag').textContent=diag;
+      };
+      const form=el('aiForm'),url=el('url'),preset=el('preset'),key=el('key');
       const base='http://127.0.0.1:';
       function sync(){
         preset.value=[...preset.options].find(o=>base+o.value===url.value)?.value || '';
@@ -145,16 +145,86 @@ footer{margin-top:16px}#save{flex:1}#close{padding:3px 10px}
         el('clear').textContent='清除配置';
       }
       function toggle(show){
-        form.hidden=!show;
+        el('panel').hidden=!show;
+        for(const k of ['autoPlay','mute','next','ai'])el(k).checked=prefs[k];
+        el('seconds').value=prefs.seconds;
+        el('mode').value=prefs.full?'all':'video';
+        el('mode').onchange=()=>{el('seconds').disabled=el('readingRow').hidden=el('mode').value==='video'};
+        el('mode').onchange();
+        el('delay').value=prefs.delay;
+        el('delay').disabled=!prefs.next;
+        el('aiState').textContent=prefs.ai?'自动答题开关已开启':'自动答题已关闭，可在任务学习页开启';
+        tab(true);
         el('open').hidden=show;
         el('open').setAttribute('aria-expanded',String(show));
         key.value='';
         url.value=config.url || base+'11434/api/chat';
         el('model').value=config.model || '';
         sync();
-        (show?preset:el('open')).focus();
+        (show?el('videoTab'):el('open')).focus();
       }
-      el('open').onclick=()=>toggle(true);
+      function tab(video){
+        el('videoForm').hidden=!video;
+        form.hidden=video;
+        el('videoTab').className=video?'primary':'';
+        el('aiTab').className=video?'':'primary';
+      }
+      el('videoTab').onclick=()=>tab(true);
+      el('aiTab').onclick=()=>tab(false);
+      el('next').onchange=()=>{el('delay').disabled=!el('next').checked};
+      el('videoForm').onsubmit=e=>{
+        e.preventDefault();
+        const options={full:el('mode').value==='all',seconds:el('seconds').disabled?prefs.seconds:Number(el('seconds').value),delay:el('delay').disabled?prefs.delay:Number(el('delay').value)};
+        for(const k of ['autoPlay','mute','next','ai'])options[k]=el(k).checked;
+        GM_setValue('videoPrefs',JSON.stringify(options));
+        location.reload();
+      };
+      // Keep the right edge anchored when the panel expands.
+      let pos=JSON.parse(GM_getValue('panelPosition','null'));
+      let suppressClick=false;
+      function place(right=pos?.right,y=pos?.y){
+        if(!Number.isFinite(right)||!Number.isFinite(y))return;
+        const box=host.getBoundingClientRect();
+        const clamp=(v,max)=>Math.max(0,Math.min(v,max));
+        host.style.right=clamp(right,innerWidth-box.width)+'px';
+        host.style.top=clamp(y,innerHeight-box.height)+'px';
+      }
+      for(const handle of [el('open'),ui.querySelector('header')]){
+        handle.title='按住拖动';
+        let drag;
+        handle.onpointerdown=e=>{
+          if(!e.isPrimary||e.button!==0||e.target.closest('#close'))return;
+          suppressClick=false;
+          const box=host.getBoundingClientRect();
+          drag={id:e.pointerId,x:e.clientX,y:e.clientY,right:innerWidth-box.right,top:box.top};
+          handle.setPointerCapture(e.pointerId);
+        };
+        handle.onpointermove=e=>{
+          if(!drag||e.pointerId!==drag.id)return;
+          const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+          if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+          drag.moved=true;
+          place(drag.right-dx,drag.top+dy);
+        };
+        handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
+          if(!drag||e.pointerId!==drag.id)return;
+          if(drag.moved){
+            suppressClick=handle===el('open');
+            const box=host.getBoundingClientRect();
+            pos={right:innerWidth-box.right,y:box.top};
+            GM_setValue('panelPosition',JSON.stringify(pos));
+          }
+          drag=null;
+        };
+      }
+      place();
+      window.addEventListener('resize',()=>place());
+      new ResizeObserver(()=>place()).observe(host);
+      el('open').onclick=e=>{
+        if(suppressClick&&e.detail){suppressClick=false;return}
+        toggle(true);
+      };
+
       el('close').onclick=()=>toggle(false);
       ui.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')toggle(false)});
       preset.onchange=()=>{if(preset.value){url.value=base+preset.value;key.value='';sync()}else url.focus()};
@@ -339,7 +409,8 @@ footer{margin-top:16px}#save{flex:1}#close{padding:3px 10px}
     if (busy || !document.body || !/work|exam|test|quiz|cards|answer/i.test(location.pathname) || /\/work\/view|查看成绩/.test(location.pathname)) return;
     for (const root of document.querySelectorAll(selector)) {
       if (!root.getClientRects().length || root.querySelector(selector)) continue;
-      announce('review');
+
+      if (!prefs.ai) return;
       if (!config.url || !config.model) return status('请点击悬浮按钮配置 AI');
       const q=readQuestion(root);
       if (!q || occupied(q) || done.get(root)===signature(q)) continue;
@@ -360,39 +431,395 @@ footer{margin-top:16px}#save{flex:1}#close{padding:3px 10px}
       finally { busy=false; }
       return;
     }
-    if(config.url && config.model) submitIfReady();
+    if(prefs.ai && config.url && config.model) submitIfReady();
   }
   setInterval(answer,1600);
-  function announce(kind) {
-    top.postMessage({cxLiteFlow:kind},'*');
+
+  /* OCS 网课助手 5.7.1 · https://github.com/ocsjs/ocsjs
+MIT License
+
+Copyright (c) 2022 enncy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  */
+  // 超星学习通课程学习模块，提取并适配自 OCS 5.7.1。
+  const $={sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms))};
+  const page=typeof unsafeWindow==='undefined'?window:unsafeWindow;
+  const cards=/\/knowledge\/cards(?:\/|$)/.test(location.pathname);
+  function report(text){
+    if(main)display(text,'OCS 5.7.1 · 学习通');
+    else top.postMessage({cxStudy:String(text)},'*');
   }
-  if (course) {
-    document.addEventListener('ended',e=>{
-      if (e.target instanceof HTMLVideoElement && seen.has(e.target)) announce('ended');
-    },true);
-    setInterval(()=>{
-      if ([...document.querySelectorAll('video')].some(v=>!v.ended && v.getClientRects().length)) announce('playing');
-    },1000);
-  }
-  if (main) {
-    let review=0, playing=0, timer;
-    window.addEventListener('message', e=>{
-      if (!/^https:\/\/(?:[\w-]+\.)*chaoxing\.com$/.test(e.origin) || !e.source || e.source.top !== window) return;
-      const event=e.data?.cxLiteFlow;
-      if (event==='review') review=Date.now();
-      if (event==='playing') playing=Date.now();
-      if (event!=='ended') return;
-      clearTimeout(timer);
-      const active=document.querySelector('.posCatalog_active');
-      timer=setTimeout(()=>{
-        if (Date.now()-playing<2500) return;
-        if (Date.now()-review<5000 || document.querySelector(selector)) return status('有习题，请核对提交后手动切章');
-        const chapters=[...document.querySelectorAll('[onclick^="getTeacherAjax"]')];
-        const i=chapters.findIndex(el=>active?.contains(el));
-        if (!active || active!==document.querySelector('.posCatalog_active') || i<0) return status('未识别当前章节，请手动切换');
-        if (!chapters[i+1]) return status('已到目录末尾');
-        chapters[i+1].click();
-      },5000);
+  if(main){
+    window.addEventListener('message',e=>{
+      if(!/^https:\/\/(?:[\w-]+\.)*chaoxing\.com$/.test(e.origin)||!e.source||e.source.top!==window)return;
+      if(typeof e.data?.cxStudy==='string')display(e.data.cxStudy.slice(0,140),'OCS 5.7.1 · 学习通');
     });
+  }
+  function domSearch(selectors,doc){
+    return Object.fromEntries(Object.entries(selectors).map(([key,sel])=>[key,doc.querySelector(sel)]));
+  }
+  const enabled={enableMedia:prefs.autoPlay,enablePPT:prefs.full,enableHyperlink:prefs.full,enableChapterTest:prefs.ai};
+  const notify=msg=>report(typeof msg==='string'?msg:msg.content);
+  const messages={info:notify,warn:notify,success:notify,error:notify};
+  async function waitForMedia({root}){
+    for(let i=0;i<40;i++){
+      const media=root.querySelector('#video video,#audio audio,video#video,audio#audio')||root.querySelector('video,audio');
+      if(media)return media;
+      await $.sleep(500);
+    }
+    throw Error('播放器未加载，请检查当前任务');
+  }
+  const JobRunner={
+    async media(setting,doc){
+      const media=await waitForMedia({root:doc});
+      if(media.ended)return;
+      if(prefs.mute){media.muted=true;media.volume=0}
+      await new Promise((resolve,reject)=>{
+        let closed=false;
+        const finish=err=>{
+          if(closed)return;
+          closed=true;
+          clearInterval(watch);
+          media.removeEventListener('ended',ended);
+          media.removeEventListener('pause',resume);
+          if(err)reject(err);else resolve();
+        };
+        const ended=()=>finish();
+        async function resume(){
+          await $.sleep(1000);
+          if(closed || !media.paused || media.ended || !media.isConnected)return;
+          if(doc.querySelector('#videoquiz-submit,.vjs-modal-dialog:not(.vjs-hidden)')?.getClientRects().length){
+            report('请先处理播放器中的提示或测验');return;
+          }
+          try{await media.play()}catch{report('浏览器未允许自动播放，请点击播放器继续')}
+        }
+        const watch=setInterval(()=>{
+          if(media.ended)return ended();
+          if(media.error || !media.isConnected)return finish(Error('播放器加载失败或已移除，请检查课程页面'));
+          if(!media.paused)report('播放中 · '+Math.floor(media.currentTime)+' / '+(Math.ceil(media.duration)||'?')+' 秒');
+        },1000);
+        media.addEventListener('ended',ended,{once:true});
+        media.addEventListener('pause',resume);
+        resume();
+      });
+    },
+    async chapter(frame){
+      report('等待章节测验结果 · 沿用 CX Lite AI 答题');
+      while(frame.isConnected){
+        const doc=frame.contentDocument;
+        if(doc?.querySelector('.testTit_status_complete,.work-finished,.workResult,.work-result,.mark_score') ||
+          frame.closest('.ans-job-finished') || /\/work\/view/.test(doc?.location.pathname||''))return;
+        await $.sleep(1500);
+      }
+      throw Error('测验页面已变更，请核对提交结果');
+    },
+    async read(win) {
+      const finishJob = win.finishJob;
+      if(typeof finishJob!=='function')throw Error('课件尚未就绪，请刷新任务页');
+      finishJob.call(win);
+      await $.sleep(3e3);
+    },
+    async timereader(iframe) {
+      var _a, _b;
+      const src2 = ((_a = iframe.getAttribute("src")) == null ? void 0 : _a.toString()) || "";
+      const timing = src2 ? parseInt(((_b = new URL(src2, location.href).searchParams.get("timing")) == null ? void 0 : _b.toString()) || "60") : 60;
+      messages.info({
+        content: `正在学习长时阅读任务，请稍等，不要切换..（预计${(timing + 3) * 3}秒）`,
+        duration: (timing + 3) * 3
+      });
+      await $.sleep((timing + 3) * 3 * 1e3);
+      messages.success("长时阅读任务完成！");
+      await $.sleep(5e3);
+    },
+    async readPPTWithAudio(win) {
+      var _a;
+      win.document.querySelectorAll("audio").forEach((audio) => {
+        audio.addEventListener("play", () => {
+          audio.muted = prefs.mute;
+        });
+      });
+      const len = win.document.querySelectorAll(".swiper-container .swiper-slide").length;
+      for (let index = 0; index < len; index++) {
+        (_a = win.swiperNext) == null ? void 0 : _a.call(win);
+        await $.sleep(prefs.seconds*1000);
+      }
+      await $.sleep(3e3);
+    },
+    async hyperlink(a) {
+      const _click = a.onclick;
+      a.onclick = () => false;
+      try { a.click(); } finally { a.onclick = _click; }
+      await $.sleep(3e3);
+    }
+  };
+  function searchIFrame(root2) {
+    var _a, _b;
+    let list = Array.from(root2.querySelectorAll("iframe"));
+    const result = [];
+    while (list.length) {
+      const frame = list.shift();
+      try {
+        if (frame && ((_a = frame == null ? void 0 : frame.contentWindow) == null ? void 0 : _a.document)) {
+          result.push(frame);
+          const frames = (_b = frame == null ? void 0 : frame.contentWindow) == null ? void 0 : _b.document.querySelectorAll("iframe");
+          list = list.concat(Array.from(frames || []));
+        }
+      } catch (e) {
+        console.log(e.message);
+      }
+    }
+    return result;
+  }
+  function searchJob(opts, searchedJobs) {
+    const knowCardWin = page;
+    const searchJobElement = (root2) => {
+      return domSearch(
+        {
+          videojs: "#video,#audio",
+          chapterTest: ".TiMu",
+          read: "#img.imglook",
+          pptWithAudio: ".swiper-container",
+          hyperlink: "#hyperlink",
+          timereader: 'iframe[name="bookifame"][src*="timing"]'
+        },
+        root2.contentWindow.document
+      );
+    };
+    const search = (root2) => {
+      var _a, _b, _c, _d;
+      const win = root2.contentWindow;
+      const { videojs, read, chapterTest, hyperlink, pptWithAudio, timereader } = searchJobElement(root2);
+      if (win && (videojs || read || chapterTest || hyperlink || pptWithAudio || timereader)) {
+        const frame_data_str = ((_a = win.frameElement) == null ? void 0 : _a.getAttribute("data")) || ((_d = (_c = (_b = win.frameElement) == null ? void 0 : _b.contentWindow) == null ? void 0 : _c.parent.frameElement) == null ? void 0 : _d.getAttribute("data")) || "{}";
+        let frame_data;try{frame_data=JSON.parse(frame_data_str)}catch{return}
+        const target_jobid = frame_data.jobid || frame_data._jobid;
+        if (!target_jobid) {
+          return;
+        }
+        const attachment = knowCardWin.attachments.find((attachment2) => {
+          const attachment_jobid = attachment2.jobid || attachment2.property?._jobid;
+          if (!attachment_jobid) {
+            return false;
+          }
+          return String(attachment_jobid) === String(target_jobid);
+        });
+        if (attachment && searchedJobs.find((job2) => job2.mid === (attachment.property.mid ?? target_jobid)) === void 0) {
+          const { name, title, bookname, author } = attachment.property;
+          const jobName = name || title || (bookname ? bookname + author : void 0) || "未知任务";
+          const work_type = attachment.isPassed ? "finished" : attachment.job ? "job" : "not-job";
+          let func;
+          if (videojs) {
+            if (!enabled.enableMedia) {
+              const msg = `音视频自动学习功能已被关闭（可在任务学习面板调整）。${jobName} 即将跳过`;
+              messages.warn({ content: msg, duration: 10 });
+              console.warn(msg);
+            } else {
+              if (work_type === "job" || work_type === "finished" && opts.restudy || work_type === "not-job" && opts.forceLearn) {
+                func = () => {
+                  const msg = `即将${work_type === "finished" && opts.restudy ? "重新" : work_type === "not-job" && opts.forceLearn ? "强制" : ""}播放 : ` + jobName;
+                  messages.info({ content: msg });
+                  console.log(msg);
+                  return JobRunner.media(opts, win.document);
+                };
+              }
+            }
+          } else if (chapterTest) {
+            if (!enabled.enableChapterTest) {
+              const msg = `章节测试自动答题功能已被关闭（可在任务学习面板调整）。${jobName} 即将跳过`;
+              messages.warn({ content: msg, duration: 10 });
+              console.warn(msg);
+            } else {
+              const status = win.document.querySelector(".testTit_status");
+              if (status == null ? void 0 : status.classList.contains("testTit_status_complete")) {
+                messages.success(`章节测试已完成 : ` + jobName);
+              } else {
+                  if(work_type==="job")func=()=>JobRunner.chapter(root2);
+              }
+            }
+          } else if (read || pptWithAudio || timereader) {
+            if (!enabled.enablePPT) {
+              const msg = `PPT/书籍阅读功能已被关闭（可在任务学习面板调整）。${jobName} 即将跳过`;
+              messages.warn({ content: msg, duration: 10 });
+              console.warn(msg);
+            } else {
+              if (work_type === "job") {
+                func = () => {
+                  const msg = `正在学习 : ` + jobName;
+                  messages.info({ content: msg });
+                  console.log(msg);
+                  if (read) {
+                    return JobRunner.read(win);
+                  } else if (timereader) {
+                    return JobRunner.timereader(timereader);
+                  } else {
+                    return JobRunner.readPPTWithAudio(win);
+                  }
+                };
+              }
+            }
+          } else if (hyperlink) {
+            if (!enabled.enableHyperlink) {
+              const msg = `链接任务点已被关闭（可在任务学习面板调整）。${jobName} 即将跳过`;
+              messages.warn({ content: msg, duration: 10 });
+              console.warn(msg);
+            } else {
+              if (work_type === "job") {
+                func = () => {
+                  const msg = `正在完成链接阅读任务 : ` + jobName;
+                  messages.info({ content: msg });
+                  console.log(msg);
+                  return JobRunner.hyperlink(hyperlink);
+                };
+              }
+            }
+          }
+          const job2 = {
+            mid: (attachment.property.mid ?? target_jobid),
+            attachment,
+            func
+          };
+          searchedJobs.push(job2);
+          return job2;
+        }
+      }
+    };
+    let job;
+    for (const iframe of searchIFrame(knowCardWin.document)) {
+      try { job = search(iframe); } catch(err){console.warn("任务框架未就绪",err);continue}
+      if (job) {
+        return job;
+      }
+    }
+    return job;
+  }
+  function nextPage(){
+    const host=page.top;
+    const doc=host.document;
+    const tabs=[...doc.querySelectorAll('#prev_tab .prev_ul li,.prev_ul li,[id^="dct"]')].filter(t=>t.getClientRects().length);
+    const index=tabs.findIndex(t=>t.classList.contains('active'));
+    const last=!tabs.length || index===tabs.length-1;
+    const chapters=[...doc.querySelectorAll('[onclick^="getTeacherAjax"]')];
+    const ci=chapters.findIndex(el=>el.parentElement?.classList.contains('posCatalog_active'));
+    const id=sel=>doc.querySelector(sel)?.value;
+    const chapter=id('#curChapterId'), courseId=id('#curCourseId'), clazz=id('#curClazzId');
+    if(last && ci>=0 && !doc.querySelector('.posCatalog a.lock,.posCatalog .lock')){
+      const later=chapters.slice(ci+1);
+      if(!later.length)return report('已到最后一节，请核对课程进度');
+      const counts=later.map(el=>el.parentElement?.querySelector('.jobUnfinishCount'));
+      const target=later.find((el,i)=>Number(counts[i]?.value)>0);
+      if(target){report('打开后续未完成章节');target.click();return}
+      if(counts.every(Boolean))return report('后续目录未显示待完成任务');
+    }
+    if(typeof host.PCount?.next==='function' && chapter && courseId && clazz){
+      host.PCount.next(String(tabs.length),chapter,courseId,clazz,'');
+    }else{
+      const next=(index>=0 && tabs[index+1]) || doc.querySelector('#prevNextFocusNext') || (ci>=0 && chapters[ci+1]);
+      if(!next)return report('未找到下一页，请检查是否已到末节');
+      next.click();
+    }
+  }
+  async function study(opts) {
+    var _a, _b;
+    await $.sleep(3e3);
+    const searchedJobs = [];
+    let searching = true;
+    let attachmentCount = ((_a = page.attachments) == null ? void 0 : _a.length) || 0;
+    const wait_timeout = 3 + attachmentCount * 2;
+    setTimeout(
+      () => {
+        searching = false;
+      },
+      opts.jobSearchTimeOut ? parseInt(opts.jobSearchTimeOut.toFixed(0)) * 1e3 : Math.min(wait_timeout, 10) * 1e3
+    );
+    const runJobs = async () => {
+      const job = searchJob(opts, searchedJobs);
+      if (job) {
+        try {
+          if(job.func)await job.func();
+        } catch (e) {
+          throw e;
+        }
+        await $.sleep(1e3);
+        await runJobs();
+      } else if (attachmentCount > 0) {
+        attachmentCount--;
+        await $.sleep(1e3);
+        await runJobs();
+      } else if (searching) {
+        await $.sleep(1e3);
+        await runJobs();
+      }
+    };
+    await runJobs();
+    if(!prefs.next)return report('本页扫描结束，自动切换已关闭');
+    const unhandled=page.attachments?.filter(a=>a.job && !a.isPassed && !searchedJobs.some(j=>String(j.mid)===String(a.property?.mid ?? a.jobid ?? a.property?._jobid)));
+    if(unhandled?.length)return report('仍有 '+unhandled.length+' 个任务未识别，请检查页面加载情况');
+    report('本页扫描结束，'+prefs.delay+' 秒后切换');
+    await $.sleep(prefs.delay*1000);
+    if(!main && window.frameElement && !window.frameElement.isConnected)return;
+    nextPage();
+  }
+  async function waitForReader(){
+    while(!document.querySelector('.readerPager'))await $.sleep(400);
+  }
+  async function startStudy(){
+    if(cards){
+      report('正在读取学习通任务清单');
+      for(let i=0;i<30&&!Array.isArray(page.attachments);i++)await $.sleep(500);
+      if(!Array.isArray(page.attachments))throw Error('未读取到学习通任务清单，请刷新课程页');
+      await study({restudy:false,forceLearn:false});
+    }else if(/\/readsvr\/book\/mooc/.test(location.pathname) && prefs.full){
+            if (document.querySelector("#reader")) {
+              page.require(["reader"], (_reader) => {
+                waitForReader().then(() => {
+                  setTimeout(async () => {
+                    var _a;
+                    const jumper = document.querySelector("#pagejump");
+                    if ((_reader == null ? void 0 : _reader.goPage) && jumper) {
+                      const timing = parseInt(((_a = new URL(location.href).searchParams.get("timing")) == null ? void 0 : _a.toString()) || "60") + 3;
+                      console.log(timing);
+                      await $.sleep(timing * 1e3);
+                      jumper.value = "5";
+                      jumper.dispatchEvent(new Event("change"));
+                      console.log("已跳转正文页");
+                      await $.sleep(timing * 1e3);
+                      jumper.value = "7";
+                      jumper.dispatchEvent(new Event("change"));
+                      console.log("已跳转封底页");
+                      await $.sleep(timing * 1e3);
+                      Array.from(document.querySelectorAll(".readerPager")).filter((el) => el.style.zIndex === "101")[0].click();
+                      console.log("阅读完成");
+                    }
+                  }, 3e3);
+                });
+              });
+            } else {
+              console.log("正在完成书籍/PPT...");
+              setTimeout(() => {
+                page.readweb?.goto(page.epage);
+              }, 5e3);
+            }
+    }
+  }
+  if(cards || /\/readsvr\/book\/mooc/.test(location.pathname)){
+    const run=()=>startStudy().catch(err=>{console.warn('[CX Lite]',err);report(err.message)});
+    if(document.readyState==='complete')run();else window.addEventListener('load',run,{once:true});
   }
 })();
